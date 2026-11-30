@@ -22,14 +22,38 @@
   var GHOST_OF = { db: 'cand', cand: 'db', ysh: 'db' };
   var GHOST_ON = { db: false, cand: true, ysh: true };
   var TAB_NAME = { db: '코리빙 DB', cand: '신규 후보', ysh: '청년안심주택' };
+  // 운영사 표기를 브랜드·그룹 단위로 묶는 규칙(위에서부터 먼저 맞는 것 적용). 새 운영사가 생기면 여기에 한 줄 추가
+  var OP_GROUPS = [
+    [/MGRV|맹그로브/i, 'MGRV(맹그로브)'],
+    [/홈즈/, '홈즈컴퍼니'],
+    [/위브리빙|weave/i, '위브리빙'],
+    [/로컬스티치/, '로컬스티치'],
+    [/트러스테이/, '트러스테이'],
+    [/SK\s*디앤디|DDPS|디앤디프라퍼티|에피소드|EPISODE/i, 'SK디앤디·DDPS(에피소드)'],
+    [/KT/, 'KT에스테이트·KT리빙(리마크빌)'],
+    [/아일라|ayla/i, '아일라애니웨어(아일라)'],
+    [/우주프로퍼티|셀립/, '우주프로퍼티매니지먼트(셀립)'],
+    [/코오롱|커먼타운|리베토/, '코오롱하우스비전(커먼타운)'],
+    [/롯데|어바니엘|urbaniel/i, '롯데(어바니엘)'],
+    [/신영|지웰홈스/, '신영에셋(지웰홈스)'],
+    [/cove|코브/i, '코브(Cove)'],
+    [/세이지움/, '세이지움'],
+    [/에드가/, '에드가']
+  ];
+  function opGroup(raw) {
+    var s = String(raw || '').trim();
+    if (!s || s === '미확인' || s === '-') return '운영사 미기재';
+    for (var i = 0; i < OP_GROUPS.length; i++) if (OP_GROUPS[i][0].test(s)) return OP_GROUPS[i][1];
+    return s.replace(/\s*\(.*$/, '').trim() || s;
+  }
 
   var S = {
     data: null, tab: 'db', map: null, dots: [], ghosts: [], info: null, limit: PAGE,
     sel: { db: null, cand: null, ysh: null },
     f: {
-      db: { min: null, q: '', statuses: {}, types: {}, regions: {}, allRows: false, color: 'status', sort: 'units', dir: -1 },
-      cand: { min: null, q: '', statuses: {}, types: {}, regions: {}, recs: {}, color: 'status', sort: 'units', dir: -1 },
-      ysh: { min: null, q: '', statuses: {}, regions: {}, color: 'status', sort: 'units', dir: -1 }
+      db: { min: null, op: '', q: '', statuses: {}, types: {}, regions: {}, allRows: false, color: 'status', sort: 'units', dir: -1 },
+      cand: { min: null, op: '', q: '', statuses: {}, types: {}, regions: {}, recs: {}, color: 'status', sort: 'units', dir: -1 },
+      ysh: { min: null, op: '', q: '', statuses: {}, regions: {}, color: 'status', sort: 'units', dir: -1 }
     }
   };
 
@@ -130,6 +154,7 @@
       r.sub = clean(g(D, r, '자산 세분류'));
       r.region = clean(g(D, r, '권역별 구분')) || '미기재';
       r.op = clean(g(D, r, '운영사'));
+      r.opG = opGroup(r.op);
       r.addr = clean(g(D, r, 'Address'));
       r.incl = String(g(D, r, '집계 포함')).trim().toUpperCase() !== 'N';
       r.text = [r.key, r.name, r.op, g(D, r, 'Investors'), g(D, r, '매수자'), r.addr, g(D, r, 'Remarks'), r.region, r.sub, g(D, r, '시행사')].join(' ').toLowerCase();
@@ -146,6 +171,7 @@
       r.addr = clean(g(C, r, col(C, '주소')));
       r.region = guOf(r.addr) || '미기재';
       r.op = clean(g(C, r, '운영사/브랜드'));
+      r.opG = opGroup(r.op || (/(세이지움|에드가)/.exec(r.name) || [''])[0]);
       r.rec = clean(g(C, r, '편입 권고')) || '확인 필요';
       r.text = [r.key, r.name, r.op, g(C, r, '투자자/소유자'), r.addr, g(C, r, '비고'), g(C, r, '기존 DB와 관계'), r.region].join(' ').toLowerCase();
       if (r.key) candById[r.key] = r;
@@ -162,6 +188,8 @@
       var m = /DB ID\s*(\d+)/.exec(r.linkTxt), n = /후보\s*(N\d+)/.exec(r.linkTxt);
       r.link = m ? dbById[m[1]] : n ? candById[n[1]] : null;
       r.name = r.link ? r.link.name : '청년안심주택 ' + clean(g(Y, r, '위치')).replace(/\s*(외|일원).*$/, '');
+      r.op = r.link ? r.link.op : '';
+      r.opG = r.link ? r.link.opG : '운영사 미기재';
       if (r.link) { r.link.ysh = r; }
       r.text = [r.key, r.name, r.addr, g(Y, r, '지하철역'), r.region, r.linkTxt, g(Y, r, '추진단계')].join(' ').toLowerCase();
     });
@@ -214,6 +242,16 @@
     });
     document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && fsOn()) setFs(false); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && fsOn() && !document.fullscreenElement) setFs(false); });
+    // 지도 칸 크기가 바뀌어도(스크롤바·패널 높이 변화 등) 중심을 그대로 유지
+    if (window.ResizeObserver) {
+      var mapEl = $('map'), lastW = mapEl.clientWidth, lastH = mapEl.clientHeight;
+      S.mapRO = new ResizeObserver(function () {
+        if (mapEl.clientWidth === lastW && mapEl.clientHeight === lastH) return;
+        lastW = mapEl.clientWidth; lastH = mapEl.clientHeight;
+        var c = S.map.getCenter(); S.map.relayout(); S.map.setCenter(c);
+      });
+      S.mapRO.observe(mapEl);
+    }
     k.event.addListener(S.map, 'zoom_changed', function () { hideHover(); resizeDots(); });
     k.event.addListener(S.map, 'click', function () { closeInfo(); });
   }
@@ -269,7 +307,8 @@
     renderPanel();
     S.limit = PAGE;
     renderList(list);
-    if (S.sel[S.tab] && hasXY(S.sel[S.tab]) && list.indexOf(S.sel[S.tab]) >= 0) openInfo(S.sel[S.tab]);
+    // 필터·버튼으로 다시 그릴 때는 박스만 다시 열고 지도는 움직이지 않음
+    if (S.sel[S.tab] && hasXY(S.sel[S.tab]) && list.indexOf(S.sel[S.tab]) >= 0) openInfo(S.sel[S.tab], true);
     drawGhosts();
   }
 
@@ -370,7 +409,7 @@
     S.info = { ov: ov, r: null, cl: cl };
     fitBox(wrap);
   }
-  function openInfo(r) {
+  function openInfo(r, keepView) {
     closeInfo();
     var k = window.kakao.maps;
     var cl = (S.clusterOf || {})[r.id], anchor = cl ? cl.rep : r;
@@ -390,7 +429,7 @@
     var ov = new k.CustomOverlay({ position: new k.LatLng(anchor.lat, anchor.lng), content: wrap, xAnchor: 0.5, yAnchor: 1, zIndex: 100000, clickable: true });
     ov.setMap(S.map);
     S.info = { ov: ov, r: r };
-    fitBox(wrap);
+    if (!keepView) fitBox(wrap);
   }
   function row(label, val) { return has(val) ? '<tr><td>' + esc(label) + '</td><td>' + esc(val) + '</td></tr>' : ''; }
   function tags(r) {
@@ -423,6 +462,7 @@
     if (skip !== 'regions' && !f.regions[r.region]) return false;
     if (f.types && skip !== 'types' && !f.types[r.type]) return false;
     if (f.recs && skip !== 'recs' && !f.recs[r.rec]) return false;
+    if (f.op && skip !== 'op' && r.opG !== f.op) return false;
     if (r.kind === 'db' && !f.allRows && !r.incl) return false;
     return true;
   }
@@ -441,6 +481,11 @@
     UNIT_CHIPS.forEach(function (v) { h += '<button class="' + ((f.min || 0) === v ? 'on' : '') + '" data-min="' + v + '">' + unitLabel(v) + '</button>'; });
     h += '</div></div>';
     h += '<div class="fgroup"><input class="search" id="fq" placeholder="' + (S.tab === 'ysh' ? '단지명 · 주소 · 역 · 자치구 검색' : '자산명 · 운영사 · 투자자 · 주소 검색') + '" value="' + esc(f.q) + '"><button class="sgo" id="fgo" type="button" title="검색 결과 위치로 지도 이동 (Enter)">이동</button></div>';
+    var ops = opStats(filtered('op'));
+    h += '<div class="fgroup"><span class="flabel">운영사</span><select class="search opsel" id="fop" aria-label="운영사 선택"><option value="">전체 운영사 (' + ops.length + ')</option>';
+    ops.forEach(function (o) { h += '<option value="' + esc(o.name) + '"' + (f.op === o.name ? ' selected' : '') + '>' + esc(o.name) + ' · ' + o.n + '곳 · ' + fmt(o.u) + (S.tab === 'ysh' ? '세대' : '실') + '</option>'; });
+    if (f.op && !ops.some(function (o) { return o.name === f.op; })) h += '<option value="' + esc(f.op) + '" selected>' + esc(f.op) + ' · 0곳</option>';
+    h += '</select></div>';
     h += '<div class="count" id="count"></div>';
     var el = $('filters');
     el.innerHTML = h;
@@ -449,6 +494,7 @@
     $('fq').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { f.q = $('fq').value; draw(); }, 250); });
     $('fq').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); searchGo(); } });
     $('fgo').addEventListener('click', function () { clearTimeout(timer); searchGo(); });
+    $('fop').addEventListener('change', function () { setOp($('fop').value); });
   }
   // 검색 결과 원들로 지도 이동, 맞는 원이 없으면 카카오 장소·주소 검색으로 이동
   function searchGo() {
@@ -506,6 +552,14 @@
         '<button type="button" data-all="0" class="' + (f.allRows ? '' : 'on') + '">숨김</button><button type="button" data-all="1" class="' + (f.allRows ? 'on' : '') + '">함께 표시 (' + nEx + ')</button></div>' +
         '<p class="p-hint">집계 포함 = N(운영사 지분투자 기록 등)</p></div>';
     }
+    var opl = opStats(filtered('op')), opShow = S.opOpen ? opl : opl.slice(0, 8), U1 = S.tab === 'ysh' ? '세대' : '실';
+    h += '<div class="p-sec"><p class="p-title">운영사별</p><p class="p-hint">' + (S.tab === 'ysh' ? 'DB·후보와 연결된 단지만 운영사가 있습니다 · ' : '') + '누르면 그 운영사만 · 다시 누르면 해제</p>';
+    opShow.forEach(function (o) {
+      h += '<button class="opt oprow' + (f.op === o.name ? ' on' : '') + '" data-op="' + esc(o.name) + '"><span class="ck"></span><span class="lbl">' + esc(o.name) +
+        ' <small class="muted">' + fmt(o.u) + U1 + '</small></span><span class="n">' + fmt(o.n) + '</span></button>';
+    });
+    if (opl.length > 8) h += '<div class="chips" style="margin-top:6px"><button class="chip" data-opmore="1">' + (S.opOpen ? '상위 8개만 보기' : '운영사 ' + opl.length + '개 모두 보기') + '</button></div>';
+    h += '</div>';
     var gsrc = GHOST_OF[S.tab];
     if (gsrc) {
       var n = ghostRows(true).length;
@@ -524,6 +578,8 @@
     el.querySelectorAll('[data-all]').forEach(function (b) { b.addEventListener('click', function () { f.allRows = b.getAttribute('data-all') === '1'; draw(); }); });
     el.querySelectorAll('[data-ghost]').forEach(function (b) { b.addEventListener('click', function () { GHOST_ON[S.tab] = !GHOST_ON[S.tab]; drawGhosts(); renderPanel(); }); });
     el.querySelectorAll('[data-goto]').forEach(function (b) { b.addEventListener('click', function () { switchTab(b.getAttribute('data-goto')); }); });
+    el.querySelectorAll('[data-op]').forEach(function (b) { b.addEventListener('click', function () { setOp(b.getAttribute('data-op')); }); });
+    el.querySelectorAll('[data-opmore]').forEach(function (b) { b.addEventListener('click', function () { S.opOpen = !S.opOpen; renderPanel(); }); });
     el.querySelectorAll('[data-rall]').forEach(function (b) { b.addEventListener('click', function () { Object.keys(f.regions).forEach(function (x) { f.regions[x] = true; }); draw(); }); });
     el.querySelectorAll('[data-group]').forEach(function (b) {
       b.addEventListener('click', function (e) {
@@ -541,6 +597,31 @@
     if (c) c.innerHTML = '<b>' + fmt(list.length) + '</b>곳 / 전체 ' + fmt(total) + (list.length !== onMap ? ' · 지도 표시 ' + fmt(onMap) : '');
   }
 
+  // 운영사별 곳 수·실 수(운영사 미기재는 맨 뒤)
+  function opStats(list) {
+    var m = {};
+    list.forEach(function (r) { var k = r.opG || '운영사 미기재'; if (!m[k]) m[k] = { name: k, n: 0, u: 0 }; m[k].n++; m[k].u += r.units || 0; });
+    return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) {
+      if (a.name === '운영사 미기재') return 1; if (b.name === '운영사 미기재') return -1;
+      return b.u - a.u || b.n - a.n || a.name.localeCompare(b.name, 'ko');
+    });
+  }
+  // 운영사 하나만 보기(같은 운영사를 다시 고르면 해제). 고르면 그 운영사 자산이 다 보이게 지도 범위를 맞춤
+  function setOp(name) {
+    var f = S.f[S.tab];
+    f.op = f.op === name ? '' : name;
+    S.opOpen = false;
+    renderFilters();
+    draw();
+    if (!f.op || !S.map) return;
+    var k = window.kakao.maps, hits = filtered().filter(hasXY);
+    if (!hits.length) return;
+    if (hits.length === 1) { S.map.setLevel(5); S.map.setCenter(new k.LatLng(hits[0].lat, hits[0].lng)); return; }
+    var b = new k.LatLngBounds();
+    hits.forEach(function (r) { b.extend(new k.LatLng(r.lat, r.lng)); });
+    S.map.setBounds(b, 60, 60, 60, 60);
+  }
+
   /* ---------------- 요약 ---------------- */
   function tile(label, val, unit, sub, cls) {
     return '<div class="kpi"><span class="kpi-label">' + label + '</span><span class="kpi-val' + (cls ? ' ' + cls : '') + '">' + val + (unit ? '<small>' + unit + '</small>' : '') + '</span>' + (sub ? '<span class="kpi-sub">' + sub + '</span>' : '') + '</div>';
@@ -556,6 +637,7 @@
       if (k === 'recs') { if (REC.some(function (x) { return !!f.recs[x] !== REC_ON[x]; })) parts.push('일부 편입 권고'); return; }
       if (Object.keys(f[k]).some(function (x) { return !f[k][x]; })) parts.push('일부 ' + { statuses: '공급 구분', types: '자산 분류', regions: S.tab === 'db' ? '권역' : '지역' }[k]);
     });
+    if (f.op) parts.push("운영사 '" + esc(f.op) + "'");
     if (f.q) parts.push("검색어 '" + esc(f.q) + "'");
     return parts.length ? parts.join(' · ') + ' 조건에서' : '전체 기준으로';
   }
@@ -565,7 +647,7 @@
     var tot = sumU(list);
     if (S.tab === 'db' || S.tab === 'cand') {
       var ops = {};
-      list.forEach(function (r) { if (r.op) { var o = r.op.replace(/\s*\(.*\)$/, ''); ops[o] = (ops[o] || 0) + r.units; } });
+      list.forEach(function (r) { if (r.opG && r.opG !== '운영사 미기재') ops[r.opG] = (ops[r.opG] || 0) + r.units; });
       var topOp = Object.keys(ops).sort(function (a, b) { return ops[b] - ops[a]; })[0];
       h += tile(S.tab === 'db' ? '표시 자산' : '표시 후보', fmt(list.length), '곳', '전체 ' + fmt(S.data[S.tab].rows.length) + '곳 중');
       h += tile('Units 합계', fmt(tot), U, '값이 있는 ' + list.filter(function (r) { return r.units; }).length + '곳 기준');
@@ -575,7 +657,7 @@
       if (S.tab === 'db') h += tile('최대 운영사', topOp ? esc(topOp) : '-', '', topOp ? fmt(ops[topOp]) + '실' : '', 'txt');
       else h += tile('편입 권고', fmt(list.filter(function (r) { return r.rec === '편입 권고'; }).length), '곳', '확인 필요 ' + fmt(list.filter(function (r) { return r.rec === '확인 필요'; }).length) + '곳');
       take = condText() + ' ' + (S.tab === 'db' ? '자산은' : '후보는') + ' <b>' + fmt(list.length) + '곳 · ' + fmt(tot) + '실</b>입니다. 운영 ' + fmt(sumU(run)) + '실, 신규 준공 ' + fmt(sumU(nw)) + '실이고, 공사중·계획 중인 파이프라인이 <b>' + fmt(sumU(pp)) + '실</b> 더 있습니다.' +
-        (S.tab === 'db' && topOp ? ' 실 수 기준 최대 운영사는 ' + esc(topOp) + '입니다.' : '');
+        (S.tab === 'db' && topOp && !S.f.db.op ? ' 실 수 기준 최대 운영사는 ' + esc(topOp) + '입니다.' : '');
       $('sumNote').textContent = S.tab === 'db' ? '코리빙 DB 탭 · 집계 포함 Y 기준' : '신규 후보 탭 · 코리빙 DB 편입 전 검토 목록';
     } else {
       var Y = S.data.ysh, pub = 0, pri = 0;
@@ -700,7 +782,7 @@
   }
   function resetFilters(tab) {
     var f = S.f[tab];
-    f.min = null; f.q = '';
+    f.min = null; f.q = ''; f.op = '';
     ['statuses', 'types', 'regions'].forEach(function (k) { if (f[k]) Object.keys(f[k]).forEach(function (x) { f[k][x] = true; }); });
     if (f.recs) REC.forEach(function (x) { f.recs[x] = true; });
     if (tab === 'db') f.allRows = true;
@@ -712,7 +794,7 @@
     db: [
       ['ID', function (r) { return r.key; }, 'key', 'dim'],
       ['자산명', function (r) { return r.name; }, 'name', '', true],
-      ['운영사', function (r) { return r.op; }, 'op'],
+      ['운영사', function (r) { return r.opG === '운영사 미기재' ? '' : r.opG; }, 'opG'],
       ['권역', function (r) { return r.region; }, 'region'],
       ['공급 구분', function (r) { return r.status; }, 'status'],
       ['자산 분류', function (r) { return r.type + (r.sub ? ' · ' + r.sub : ''); }, 'type'],
@@ -723,7 +805,7 @@
     cand: [
       ['후보', function (r) { return r.key; }, 'key', 'dim'],
       ['자산명', function (r) { return r.name; }, 'name', '', true],
-      ['운영사', function (r) { return r.op; }, 'op'],
+      ['운영사', function (r) { return r.opG === '운영사 미기재' ? '' : r.opG; }, 'opG'],
       ['지역', function (r) { return r.region; }, 'region'],
       ['공급 구분', function (r) { return r.status; }, 'status'],
       ['Units', function (r) { return r.units ? fmt(r.units) : ''; }, 'units', 'r'],
@@ -735,6 +817,7 @@
       ['연번', function (r) { return r.key; }, 'keyN', 'dim'],
       ['단지', function (r) { return r.name; }, 'name', '', true],
       ['자치구', function (r) { return r.region; }, 'region'],
+      ['운영사', function (r) { return r.opG === '운영사 미기재' ? '' : r.opG; }, 'opG'],
       ['역', function (r) { return clean(g(S.data.ysh, r, '지하철역')); }, null],
       ['세대', function (r) { return r.units ? fmt(r.units) : ''; }, 'units', 'r'],
       ['추진단계', function (r) { return clean(g(S.data.ysh, r, '추진단계')); }, null],

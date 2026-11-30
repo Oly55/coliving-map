@@ -356,3 +356,7 @@ body.fs-lock{overflow:hidden}
 .geonote{margin:12px 2px 0;font-size:.74rem;color:var(--muted)}
 .opt .lbl small{font-family:var(--f-mono);font-size:.7rem}
 .chips .golink{text-align:left}
+/* 스크롤바가 생기고 사라져도 페이지 폭이 변하지 않게 → 지도가 옆으로 밀리지 않음 */
+html{scrollbar-gutter:stable}
+.opsel{width:auto;max-width:280px;min-width:180px;cursor:pointer}
+.oprow .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
