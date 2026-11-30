@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>코리빙 지도</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+
+<header class="page-head">
+  <div class="head-main">
+    <h1>코리빙 지도</h1>
+    <p class="take" id="take">시트를 읽는 중…</p>
+    <p class="upd"><span id="sumNote"></span><span class="dot-sep">·</span><span id="stamp"></span></p>
+  </div>
+  <div class="head-side">
+    <div class="seg" role="tablist">
+      <button class="tab on" data-tab="db" role="tab">코리빙 DB</button>
+      <button class="tab" data-tab="cand" role="tab">신규 후보</button>
+      <button class="tab" data-tab="ysh" role="tab">청년안심주택</button>
+    </div>
+    <a class="textbtn golog" href="https://oly55.github.io/logistics-map/">물류센터 지도 →</a>
+    <button id="logout" class="textbtn" title="저장된 비밀번호 지우기">잠금</button>
+  </div>
+</header>
+
+<section class="kpis" id="kpis"></section>
+
+<div class="sec-label"><h2 id="mapLabel">위치</h2><span id="mapNote"></span></div>
+<section class="card map-card">
+  <div class="card-head filters" id="filters"></div>
+  <div class="map-body">
+    <div class="mapwrap">
+      <div id="map"></div>
+      <div class="maptip" id="maptip"></div>
+      <div class="maptools"><div class="seg maptype" id="maptype" role="group" aria-label="지도 종류"><button type="button" data-t="road" class="on">일반</button><button type="button" data-t="sky">위성</button></div><button type="button" class="fsbtn" id="fsbtn" title="전체화면" aria-label="전체화면">⛶</button></div>
+    </div>
+    <aside class="panel" id="panel"></aside>
+  </div>
+</section>
+
+<div class="sec-label"><h2>세부 내용</h2><span>지도에서 원을 클릭하거나 아래 목록에서 행을 고르세요</span></div>
+<section class="card detail" id="detail">
+  <p class="empty">지도에서 원을 클릭하면 세부 내용이 여기에 표시됩니다.</p>
+</section>
+
+<div class="sec-label"><h2 id="listTitle">목록</h2><span id="listInfo"></span></div>
+<section class="table-box">
+  <div class="tablewrap"><table id="table"></table></div>
+  <button id="more" class="more" hidden>더 보기</button>
+</section>
+
+<div class="sec-label"><h2>최근 코리빙·임대주택 기사</h2><span>구글 뉴스 · 최근 30일 · 3시간마다 갱신</span></div>
+<section class="card news" id="news"><p class="empty">기사를 불러오는 중…</p></section>
+
+<footer class="foot">구글 시트 '코리빙 자산 DB'의 코리빙 DB, 신규 후보, 청년안심주택 현황 탭을 지도에 표시합니다. 시트에 행을 추가하면 다음 접속 때 자동으로 반영됩니다. 신규 후보는 코리빙 DB 편입 전 검토 목록이고, 청년안심주택 현황은 서울시 사업추진현황 PDF 기준입니다. 기사는 구글 뉴스 검색 결과이며 원문은 각 언론사에 있습니다. 좌표는 카카오 주소검색으로 변환하며, 틀린 위치는 시트의 숨김 탭 '_좌표캐시'에서 고칠 수 있습니다. 내부 참고용 자료입니다.</footer>
+
+</div>
+
+<div class="gate" id="gate">
+  <form class="gate-box" id="gateForm" autocomplete="off">
+    <h1>코리빙 지도</h1>
+    <p class="muted">비밀번호를 입력하세요.</p>
+    <input type="password" id="pw" placeholder="비밀번호" autocomplete="current-password" required>
+    <label class="remember"><input type="checkbox" id="remember" checked> 이 기기에서 기억하기</label>
+    <button type="submit" id="go">열기</button>
+    <p class="err" id="gateErr"></p>
+  </form>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
